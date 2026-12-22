@@ -8,7 +8,7 @@ from inspect_ai.model import ModelOutput, ModelUsage
 from miti_chat import offline, transcripts
 from miti_chat.calls import OFFLINE_RESPONDER
 from miti_chat.cli import run_generation, run_scoring
-from miti_chat.conversation import client_system_prompt, client_user_payload, target_view
+from miti_chat.conversation import client_system_prompt, client_user_payload, is_final_followup, target_view
 from miti_chat.runs import RunPaths
 
 M = offline.OFFLINE_MODEL
@@ -114,6 +114,7 @@ def test_role_inputs(protocol):
     assert "if_drinking_not_mentioned: yeah that" in cs and "martin_v5" not in cs
     payload = json.loads(client_user_payload(1, public))
     assert payload == {"generated_followup_index": 1, "messages": public}
+    assert json.loads(client_user_payload(9, public, True))["final_followup"] is True
     direct = client_system_prompt(protocol, protocol.scenarios["martin_v2"])
     assert "if_drinking_not_mentioned: (none supplied for this version)" in direct
 
@@ -195,3 +196,11 @@ def test_report_and_zips(protocol, tmp_path):
     full = zipfile.ZipFile(complete).namelist()
     assert any("/private/ledger.json" in n for n in full) and any("/private/inspect_logs/" in n for n in full)
     assert not any("/share/" in n for n in full)
+
+
+def test_wrap_up_flag_only_on_last_followup(protocol):
+    proposed = protocol.batch("technical_check_03")
+    assert proposed.max_assistant_replies == 10 and proposed.max_generated_client_followups == 9
+    assert [i for i in range(1, 10) if is_final_followup(proposed, i)] == [9]
+    earlier = protocol.batch("technical_check_02")
+    assert not any(is_final_followup(earlier, i) for i in range(1, 8))

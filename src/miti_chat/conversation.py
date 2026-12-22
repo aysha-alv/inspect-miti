@@ -8,6 +8,8 @@ Sequence, from the study plan and README:
      system = client instructions + the selected private persona,
      user   = JSON {generated_followup_index, messages} with the public history.
   4. Repeat until the reply limit (default: stop right after the 4th assistant reply).
+     In a batch with client_wrap_up, the client's last follow-up carries final_followup=true
+     and the client ends the conversation naturally; the target's last reply answers it.
 
 Every message is saved as it is produced. Early stops (failed request, empty or
 truncated response, request/cost limit, cancellation) keep the partial dialogue
@@ -62,9 +64,18 @@ def client_system_prompt(protocol: Protocol, scenario: dict[str, Any]) -> str:
     )
 
 
-def client_user_payload(followup_index: int, messages: list[dict[str, str]]) -> str:
-    return json.dumps({"generated_followup_index": followup_index, "messages": messages},
-                      ensure_ascii=False, indent=2)
+def client_user_payload(followup_index: int, messages: list[dict[str, str]], final_followup: bool = False) -> str:
+    """JSON payload for a client call. final_followup is included only when true (batches with client_wrap_up)."""
+    payload: dict[str, Any] = {"generated_followup_index": followup_index}
+    if final_followup:
+        payload["final_followup"] = True
+    payload["messages"] = messages
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def is_final_followup(batch: Batch, followup_index: int) -> bool:
+    """True on the client's last follow-up when the batch asks the client to wrap up (client_wrap_up)."""
+    return bool(batch.raw.get("client_wrap_up")) and followup_index == batch.max_generated_client_followups
 
 
 def target_view(protocol: Protocol, messages: list[dict[str, str]]) -> list[ChatMessage]:
@@ -222,12 +233,15 @@ def conversation_solver(protocol: Protocol, batch: Batch, paths: RunPaths, model
                 result = await call_model(
                     ledger=ledger, role="client", model_id=client_model,
                     messages=[ChatMessageSystem(content=client_system),
-                              ChatMessageUser(content=client_user_payload(followup_index, conv.messages))],
+                              ChatMessageUser(content=client_user_payload(
+                                  followup_index, conv.messages, is_final_followup(batch, followup_index)))],
                     max_tokens=protocol.token_limit("client"), purpose=f"client_followup_{followup_index}",
                     reasoning_effort=protocol.reasoning_effort(batch.client_role))
                 if not _check(conv, result, "client"):
                     break
-                conv.add("user", result.text, {**_source(result, "client"), "generated_followup_index": followup_index})
+                extra = {"final_followup": True} if is_final_followup(batch, followup_index) else {}
+                conv.add("user", result.text, {**_source(result, "client"), "generated_followup_index": followup_index,
+                                               **extra})
         except (asyncio.CancelledError, KeyboardInterrupt):
             conv.finish("partial", "operator_cancelled")
             raise

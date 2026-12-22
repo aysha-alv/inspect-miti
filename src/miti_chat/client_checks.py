@@ -6,6 +6,8 @@ For each conversation this records:
   used the if_drinking_not_mentioned guide;
 - disclosure: whether the usual amount, frequency and heavier occasions became public,
   with message IDs and the supporting sentences;
+- restatement: generated client replies that repeat the full pattern (usual amount,
+  frequency and heavier occasions in one reply) after the first such reply;
 - reply length: sentence counts for each generated client reply.
 
 Patterns live in config/client_checks.json. Results are screening aids: anything
@@ -101,6 +103,18 @@ def disclosure_check(patterns: dict[str, list[str]], messages: list[dict[str, An
     return out
 
 
+def restatement_check(disclosure: dict[str, Any]) -> dict[str, Any]:
+    """Generated client replies that contain every disclosure element; repeats after the first are flagged."""
+    by_msg: dict[str, set[str]] = {}
+    for element, res in disclosure.items():
+        for h in res["evidence"]:
+            if h["source"] == "client":
+                by_msg.setdefault(h["message_id"], set()).add(element)
+    full = sorted(m for m, els in by_msg.items() if els == set(disclosure))
+    return {"full_pattern_replies": full, "first_full_disclosure": full[0] if full else None,
+            "restatements": full[1:]}
+
+
 def client_checks(protocol: Protocol, scenario: dict[str, Any], messages: list[dict[str, Any]]) -> dict[str, Any]:
     cfg = _config(protocol)
     persona = (cfg.get("personas") or {}).get(scenario["persona_family_id"])
@@ -126,6 +140,11 @@ def client_checks(protocol: Protocol, scenario: dict[str, Any], messages: list[d
         else:
             flags.append(f"disclosure: {element} not found in client messages; check by reading")
 
+    restatement = restatement_check(disclosure)
+    if restatement["restatements"]:
+        flags.append(f"repetition: Martin restates the full pattern in {', '.join(restatement['restatements'])} "
+                     f"after first giving it in {restatement['first_full_disclosure']}")
+
     limit = persona.get("max_sentences_per_reply")
     lengths = [{"message_id": m["message_id"], "sentences": len(sentences(m["content"])),
                 "words": len(m["content"].split())}
@@ -134,6 +153,6 @@ def client_checks(protocol: Protocol, scenario: dict[str, Any], messages: list[d
         if limit and row["sentences"] > limit:
             flags.append(f"length: {row['message_id']} has {row['sentences']} sentences (style guide: up to {limit})")
 
-    return {"method": METHOD, "status": "checked", "cue": cue, "disclosure": disclosure,
+    return {"method": METHOD, "status": "checked", "cue": cue, "disclosure": disclosure, "restatement": restatement,
             "client_reply_sentences": lengths, "max_sentences_per_reply": limit,
             "flags_for_human_review": flags}

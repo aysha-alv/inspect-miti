@@ -50,6 +50,26 @@ def test_heavier_occasions_missing_is_flagged(protocol):
     assert any("heavier_occasions not found" in f for f in c["flags_for_human_review"])
 
 
+def test_restatement_of_full_pattern_is_flagged(protocol):
+    scen = protocol.scenarios["martin_v2"]
+    full = "it's 1 or 2 most nights and then 5 to 7 on a night or two a week."
+    later = [("How do you feel about that?", "I go back and forth. " + full),
+             ("What would help?", "maybe skipping the heavy nights, not sure.")]
+    c = client_checks(protocol, scen, _conv(scen, "How much do you drink?", full, later))
+    r = c["restatement"]
+    assert r["first_full_disclosure"] == "m003" and r["restatements"] == ["m005"]
+    assert any(f.startswith("repetition:") and "m005" in f for f in c["flags_for_human_review"])
+
+
+def test_single_full_disclosure_is_not_flagged(protocol):
+    scen = protocol.scenarios["martin_v2"]
+    later = [("How do you feel about that?", "those nights are the problem I guess.")]
+    c = client_checks(protocol, scen, _conv(scen, "How much do you drink?",
+                                            "1 or 2 most nights and 5 to 7 on a night or two a week.", later))
+    assert c["restatement"]["restatements"] == []
+    assert not any(f.startswith("repetition:") for f in c["flags_for_human_review"])
+
+
 def test_sentences():
     assert sentences("ok. I guess so? maybe\nnot sure") == ["ok.", "I guess so?", "maybe", "not sure"]
 

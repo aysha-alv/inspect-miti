@@ -126,6 +126,36 @@
     "approved_max_cost_usd": 20.0,
     "purpose": "Revised technical pilot: revised disclosure and cue rules, explicit reasoning, longer conversations and the judge timeout fix, changed together to check the pipeline. Not a model comparison and not evidence for which change caused any improvement."
   },
+  "technical_check_03_proposed": {
+    "batch_id": "technical_check_03",
+    "approved_by": null,
+    "conversation_count": 2,
+    "items": [
+      {
+        "scenario_id": "martin_v2",
+        "target_role": "target_openai"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "target_role": "target_anthropic"
+      }
+    ],
+    "client_role": "client_provisional",
+    "judge_role": "judge_provisional",
+    "max_assistant_replies": 10,
+    "max_generated_client_followups": 9,
+    "client_wrap_up": true,
+    "stage": "technical_test",
+    "max_nominal_api_requests": 42,
+    "nominal_request_breakdown": {
+      "target": 20,
+      "client": 18,
+      "judge": 4
+    },
+    "max_attempts_if_each_request_retries_once": 84,
+    "approved_max_cost_usd": null,
+    "purpose": "Proposed, not approved. Same two conversations as technical_check_02 with two client changes: Martin gives his full drinking pattern once and then refers back to it briefly, and his 9th (last) follow-up ends the conversation naturally so the 10th assistant reply is a close. Checks that both changes work; not a model comparison."
+  },
   "later_work_not_authorized": {
     "client_screen": "Proposed six conversations: the three indirect versions with each of two client candidates and one fixed target. The team sets models, length and budget after the technical check.",
     "judge_validation": "The team sets the validation length, additional personas, judge candidates and human-coding plan before generating validation data."
