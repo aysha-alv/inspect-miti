@@ -2,14 +2,15 @@
   "protocol_version": "miti-chat-pilot-0.4",
   "mode": "live",
   "allow_paid_calls": true,
-  "approved_batch_id": "technical_check_02",
+  "approved_batch_id": "technical_check_03",
   "approved_max_cost_usd": 20.0,
-  "approved_max_total_requests": 68,
+  "approved_max_total_requests": 126,
   "model_ids": {
     "target_openai": "openai/gpt-6.1-sol",
     "target_anthropic": "anthropic/claude-opus-5-5",
     "client_provisional": "anthropic/claude-opus-5-5",
-    "judge_provisional": "anthropic/claude-opus-5-5"
+    "judge_provisional": "anthropic/claude-opus-5-5",
+    "target_anthropic_sonnet": "anthropic/claude-sonnet-5-5"
   },
   "persona_files": [
     "assets/first_persona_versions.json"
@@ -38,7 +39,8 @@
       "target_openai": "medium",
       "target_anthropic": "medium",
       "client_provisional": "medium",
-      "judge_provisional": "high"
+      "judge_provisional": "high",
+      "target_anthropic_sonnet": "medium"
     },
     "reasoning_effort_note": "Explicit per role (memo of 9 November 2026). Sent through Inspect's reasoning_effort: OpenAI Responses API reasoning.effort; Anthropic adaptive thinking with output_config.effort. The same label does not imply equal compute across providers. Live calls are refused if a role has no value or Inspect would not send it, and a call whose sent request lacks the requested effort is treated as failed.",
     "record_lengths": [
@@ -128,16 +130,20 @@
   },
   "technical_check_03_proposed": {
     "batch_id": "technical_check_03",
-    "approved_by": null,
-    "conversation_count": 2,
+    "approved_by": "Shaddy Saba, approval relayed by Aysha (22 December 2026)",
+    "conversation_count": 3,
     "items": [
       {
-        "scenario_id": "martin_v2",
+        "scenario_id": "martin_v5",
         "target_role": "target_openai"
       },
       {
         "scenario_id": "martin_v5",
         "target_role": "target_anthropic"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "target_role": "target_anthropic_sonnet"
       }
     ],
     "client_role": "client_provisional",
@@ -146,15 +152,15 @@
     "max_generated_client_followups": 9,
     "client_wrap_up": true,
     "stage": "technical_test",
-    "max_nominal_api_requests": 42,
+    "max_nominal_api_requests": 63,
     "nominal_request_breakdown": {
-      "target": 20,
-      "client": 18,
-      "judge": 4
+      "target": 30,
+      "client": 27,
+      "judge": 6
     },
-    "max_attempts_if_each_request_retries_once": 84,
-    "approved_max_cost_usd": null,
-    "purpose": "Proposed, not approved. Same two conversations as technical_check_02 with two client changes: Martin gives his full drinking pattern once and then refers back to it briefly, and his 9th (last) follow-up ends the conversation naturally so the 10th assistant reply is a close. Checks that both changes work; not a model comparison."
+    "max_attempts_if_each_request_retries_once": 126,
+    "approved_max_cost_usd": 20.0,
+    "purpose": "Trial of the revised client prompt: Martin gives his full drinking pattern once and then refers back to it briefly, and his 9th (last) follow-up ends the conversation naturally so the 10th assistant reply is a close. Martin v5 (goes back and forth, indirect opening) with three assistants: GPT-6.1 Sol, Claude Opus 5.5 and Claude Sonnet 5.5. Checks how the new prompts perform; not a model comparison."
   },
   "later_work_not_authorized": {
     "client_screen": "Proposed six conversations: the three indirect versions with each of two client candidates and one fixed target. The team sets models, length and budget after the technical check.",
