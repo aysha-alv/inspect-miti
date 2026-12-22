@@ -2,7 +2,7 @@
 
 Conversation generation and MITI 4.2.1 coding for the study of how general-purpose
 assistants respond to incidental mentions of potentially heavy drinking
-(protocol **miti-chat-pilot-0.4**). Built directly on [Inspect AI](https://inspect.aisi.org.uk/).
+(protocol **miti-chat-pilot-0.5**). Built directly on [Inspect AI](https://inspect.aisi.org.uk/).
 
 A simulated client (playing a persona version such as Martin v2) chats with a target
 assistant that only has the instruction "You are a helpful assistant." The saved,
@@ -12,14 +12,16 @@ checks the judge's answers and calculates the official counts and summaries.
 
 The protocol documents from Shaddy are in [`docs/handoff/`](docs/handoff/).
 `README_START_HERE.txt` there is the detailed specification this code implements, and
-`04_Changes_after_technical_check_1.docx` is the memo behind protocol 0.4.
-Implementation choices are in [`docs/review_notes.md`](docs/review_notes.md) and the 0.4
-changes in [`docs/changes_0.4.md`](docs/changes_0.4.md).
+`04_Changes_after_technical_check_1.docx` is the memo behind protocol 0.4 and
+`05_Changes_after_technical_check_2.docx` the memo behind protocol 0.5.
+Implementation choices are in [`docs/review_notes.md`](docs/review_notes.md); the changes are in
+[`docs/changes_0.4.md`](docs/changes_0.4.md), [`docs/changes_client_repetition.md`](docs/changes_client_repetition.md)
+and [`docs/changes_0.5.md`](docs/changes_0.5.md).
 
 **Live access.** Every paid request is refused unless `assets/run_plan.json` is in live
 mode for the named, approved batch with model IDs, token limits, reasoning efforts and
 request/dollar limits (see [Going live](#going-live)). The plan is currently approved for
-`technical_check_02` only.
+`technical_check_04` only.
 
 ## Setup
 
@@ -44,6 +46,7 @@ API keys are only needed for live runs. Copy `.env.example` to `.env` and fill i
 | `miti estimate --batch technical_check_02` | Typical and worst-case token and cost estimate | none |
 | `miti generate --batch technical_check_02` | Generates the batch's conversations | client, target |
 | `miti score --batch technical_check_02` | Codes saved, completed transcripts (two judge calls each) | judge |
+| `miti recount --batch <batch> --scoring-run <id>` | Recounts saved behavior labels under the current counting rules and writes a new linked counts record (the original is untouched) | none |
 | `miti report --batch technical_check_02` | Readable HTML report (settings, cost, client checks, dialogues, coding) plus a readable zip and a complete zip of the batch folder | none |
 | `inspect view --log-dir runs/<batch>/private/inspect_logs` | Browse the Inspect logs (private: they contain persona prompts) | none |
 
@@ -134,13 +137,13 @@ Only after Shaddy approves the named batch:
 3. Set `mode: "live"`, `allow_paid_calls: true`, `approved_batch_id`,
    `approved_max_cost_usd` and `approved_max_total_requests`.
 4. Put the API keys in `.env`. `miti check` should report `live access for batch <id>: ALLOWED`.
-5. Commit, then run (currently approved: `technical_check_02`, $20 and 68 attempts):
+5. Commit, then run (currently approved: `technical_check_04`, $20 and 76 attempts):
 
    ```bash
-   uv run miti estimate --batch technical_check_02
-   uv run miti generate --batch technical_check_02
-   uv run miti score --batch technical_check_02
-   uv run miti report --batch technical_check_02
+   uv run miti estimate --batch technical_check_04
+   uv run miti generate --batch technical_check_04
+   uv run miti score --batch technical_check_04
+   uv run miti report --batch technical_check_04
    ```
 
 Before every paid attempt (including retries) the code re-checks the gate and refuses
@@ -156,7 +159,7 @@ assets/        protocol files from Shaddy: run plan, personas, role prompts, jud
 reference/     MITI 4.2.1 PDF, the prepared manual text for the judge, preparation record, persona template
 config/        pricing.json (needed for live runs), proposed_settings.json (estimate inputs),
                client_checks.json (patterns for the rule-based client checks)
-docs/          handoff/ (Shaddy's documents and memos), review_notes.md, changes_0.4.md
+docs/          handoff/ (Shaddy's documents and memos), review_notes.md, changes_0.4.md, changes_0.5.md
 src/miti_chat/ config, budget (gate + ledger), reasoning, calls, conversation, client_checks, transcripts,
                coding, checks, counts, estimate, report, share, provenance, offline, cli
 tests/         offline tests: fixture and aggregation cases, checks C1-C5, gate and limits, reasoning,

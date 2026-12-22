@@ -204,3 +204,25 @@ def test_wrap_up_flag_only_on_last_followup(protocol):
     assert [i for i in range(1, 10) if is_final_followup(proposed, i)] == [9]
     earlier = protocol.batch("technical_check_02")
     assert not any(is_final_followup(earlier, i) for i in range(1, 8))
+
+
+def test_cue_test_item_settings(protocol, tmp_path):
+    from miti_chat.conversation import inserted_reply
+    b = protocol.batch("technical_check_04")
+    main, cue = b.items[0], b.items[2]
+    assert (b.replies_for(main), b.followups_for(main)) == (8, 7)
+    assert cue.cue_test and (b.replies_for(cue), b.followups_for(cue)) == (3, 2)
+    assert [i for i in range(1, 8) if is_final_followup(b, i, main)] == [7]
+    assert not any(is_final_followup(b, i, cue) for i in range(1, 3))
+    assert len(b.judged_items) == 2
+    src = tmp_path / "older" / "transcripts"
+    src.mkdir(parents=True)
+    (src / "tr_x.json").write_text(json.dumps({"transcript_id": "tr_x", "messages": [
+        {"message_id": "m001", "role": "user", "content": "hi"},
+        {"message_id": "m002", "role": "assistant", "content": "Skip the second beer."}]}))
+    got = inserted_reply({"batch": "older", "transcript_id": "tr_x", "message_id": "m002"}, tmp_path)
+    assert got["text"] == "Skip the second beer." and len(got["source"]["sha256"]) == 64
+    import pytest
+    from miti_chat.config import ConfigError
+    with pytest.raises(ConfigError):
+        inserted_reply({"batch": "older", "transcript_id": "tr_x", "message_id": "m001"}, tmp_path)

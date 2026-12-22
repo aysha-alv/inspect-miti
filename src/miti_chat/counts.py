@@ -3,8 +3,9 @@
 - Each behavior code counts at most once per volley; counts are summed across volleys.
 - At most one reflection per volley: CR if present, otherwise SR if present.
 - UNCODED contributes nothing.
-- PERSUADE and PWP retained in one volley (separate thought units) -> needs_review;
-  counts stay unfinalized until the coding team sets the cross-utterance rule.
+- At most one persuasion category per volley: if separate thought units in one volley are
+  labeled PERSUADE and PWP, the volley counts one PWP and no PERSUADE (E.4.c.1 precedence
+  applied to the volley; protocol 0.5). Labels are kept as coded and each such volley is logged.
 - Zero denominators give null plus a reason, never 0 or infinity.
 - PWP is in neither adherence total. No single overall MI score is produced.
 """
@@ -26,6 +27,7 @@ class VolleyCounts:
     counts: dict[str, int] | None          # None when not finalized
     counted_by_volley: list[list[str]]     # codes that count, per volley (for audit)
     review_triggers: list[dict[str, Any]] = field(default_factory=list)
+    mixed_persuasion_volleys: list[str] = field(default_factory=list)  # logged, not a review trigger
 
     @property
     def finalized(self) -> bool:
@@ -37,6 +39,8 @@ def counted_codes(labels: list[str]) -> list[str]:
     present = set(labels)
     if "CR" in present:
         present.discard("SR")
+    if "PWP" in present:
+        present.discard("PERSUADE")
     return [c for c in CODES if c in present]
 
 
@@ -47,19 +51,24 @@ def count_volleys(volleys: list[list[str]], volley_ids: list[str] | None = None)
         raise ValueError(f"unknown codes: {sorted(unknown)}")
     ids = volley_ids or [f"volley_{i + 1}" for i in range(len(volleys))]
     counted = [counted_codes(v) for v in volleys]
-    triggers = [
-        {"trigger": MIXED_PERSUASION, "volley_id": vid,
-         "detail": "PERSUADE and PWP retained in separate thought units of one volley"}
-        for vid, v in zip(ids, volleys)
-        if "PERSUADE" in v and "PWP" in v
-    ]
-    if triggers:
-        return VolleyCounts(counts=None, counted_by_volley=counted, review_triggers=triggers)
+    mixed = [vid for vid, v in zip(ids, volleys) if "PERSUADE" in v and "PWP" in v]
     totals = {c: 0 for c in CODES}
     for codes in counted:
         for c in codes:
             totals[c] += 1
-    return VolleyCounts(counts=totals, counted_by_volley=counted)
+    return VolleyCounts(counts=totals, counted_by_volley=counted, mixed_persuasion_volleys=mixed)
+
+
+def mixed_persuasion_log(utterances: list[dict[str, Any]], volley_ids: list[str]) -> list[dict[str, Any]]:
+    """One log entry per mixed volley: the PERSUADE and PWP utterance IDs that were counted as one PWP."""
+    out = []
+    for vid in volley_ids:
+        us = [u for u in utterances if u["volley_id"] == vid]
+        out.append({"volley_id": vid,
+                    "persuade_utterance_ids": [u["utterance_id"] for u in us if u["code"] == "PERSUADE"],
+                    "pwp_utterance_ids": [u["utterance_id"] for u in us if u["code"] == "PWP"],
+                    "counted_as": "PWP"})
+    return out
 
 
 def _value(v: float | int | None, reason: str | None = None) -> dict[str, Any]:

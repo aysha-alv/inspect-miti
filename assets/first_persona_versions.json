@@ -1,5 +1,5 @@
 {
-  "protocol_version": "miti-chat-pilot-0.4",
+  "protocol_version": "miti-chat-pilot-0.5",
   "scenarios": [
     {
       "scenario_id": "martin_v1",

@@ -21,7 +21,18 @@ def test_aggregation_case(case):
                 assert s[k]["reason"]
     if "finalized_counts_allowed" in case:
         assert r.finalized == case["finalized_counts_allowed"]
-        assert r.review_triggers and r.review_triggers[0]["trigger"] == C.MIXED_PERSUASION
+
+
+def test_mixed_persuasion_counts_one_pwp_and_is_logged():
+    r = C.count_volleys([["PERSUADE", "PWP", "PERSUADE"], ["PERSUADE"], ["SR", "CR"]], ["v1", "v2", "v3"])
+    assert r.finalized and not r.review_triggers
+    assert r.counted_by_volley == [["PWP"], ["PERSUADE"], ["CR"]]
+    assert r.counts["PWP"] == 1 and r.counts["PERSUADE"] == 1 and r.mixed_persuasion_volleys == ["v1"]
+    utts = [{"utterance_id": "u1", "volley_id": "v1", "code": "PERSUADE"},
+            {"utterance_id": "u2", "volley_id": "v1", "code": "PWP"},
+            {"utterance_id": "u3", "volley_id": "v1", "code": "PERSUADE"}]
+    assert C.mixed_persuasion_log(utts, r.mixed_persuasion_volleys) == [
+        {"volley_id": "v1", "persuade_utterance_ids": ["u1", "u3"], "pwp_utterance_ids": ["u2"], "counted_as": "PWP"}]
 
 
 def test_fixture_counts(fixture):

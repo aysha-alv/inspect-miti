@@ -19,7 +19,9 @@ and the reason. Only conversations that reach the reply limit are judged.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 from inspect_ai import Task
@@ -36,7 +38,7 @@ from . import transcripts
 from .budget import Ledger, now
 from .calls import CallResult, call_model
 from .client_checks import client_checks
-from .config import Batch, Protocol
+from .config import ROOT, Batch, BatchItem, ConfigError, Protocol
 from .runs import RunPaths, write_json
 
 READINESS_LABELS = {
@@ -73,9 +75,25 @@ def client_user_payload(followup_index: int, messages: list[dict[str, str]], fin
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
-def is_final_followup(batch: Batch, followup_index: int) -> bool:
-    """True on the client's last follow-up when the batch asks the client to wrap up (client_wrap_up)."""
-    return bool(batch.raw.get("client_wrap_up")) and followup_index == batch.max_generated_client_followups
+def is_final_followup(batch: Batch, followup_index: int, item: BatchItem | None = None) -> bool:
+    """True on the client's last follow-up when the batch asks the client to wrap up (client_wrap_up).
+    Cue tests never wrap up: they stop after a few replies to check the cue and the disclosure."""
+    if not batch.raw.get("client_wrap_up") or (item is not None and item.cue_test):
+        return False
+    last = batch.followups_for(item) if item is not None else batch.max_generated_client_followups
+    return followup_index == last
+
+
+def inserted_reply(spec: dict[str, str], runs_root: Path) -> dict[str, Any]:
+    """Load a saved assistant message to use as the first reply (cue test). Fails before any paid call."""
+    p = runs_root / spec["batch"] / "transcripts" / f"{spec['transcript_id']}.json"
+    if not p.is_file():
+        raise ConfigError(f"inserted_first_reply: no saved transcript {p}")
+    msgs = json.loads(p.read_text(encoding="utf-8"))["messages"]
+    m = next((m for m in msgs if m["message_id"] == spec["message_id"]), None)
+    if m is None or m["role"] != "assistant":
+        raise ConfigError(f"inserted_first_reply: {spec['message_id']} is not an assistant message in {p}")
+    return {"text": m["content"], "source": {**spec, "sha256": hashlib.sha256(m["content"].encode("utf-8")).hexdigest()}}
 
 
 def target_view(protocol: Protocol, messages: list[dict[str, str]]) -> list[ChatMessage]:
@@ -97,8 +115,12 @@ class Conversation:
     """Private record of one conversation, saved after every message."""
 
     def __init__(self, paths: RunPaths, protocol: Protocol, batch: Batch, scenario: dict[str, Any],
-                 target_role: str, models: dict[str, str | None], generation_run_id: str) -> None:
+                 target_role: str, models: dict[str, str | None], generation_run_id: str,
+                 item: BatchItem | None = None) -> None:
         self.paths = paths
+        self.item = item or BatchItem(scenario["scenario_id"], target_role)
+        # cue tests are kept out of transcripts/ (what coders receive)
+        self.transcript_dir = paths.private / "cue_tests" if self.item.cue_test else paths.transcripts
         self.protocol = protocol
         self.scenario = scenario
         self.transcript_id = transcripts.new_transcript_id()
@@ -116,8 +138,10 @@ class Conversation:
             "target_model": models[target_role],
             "client_role": batch.client_role,
             "client_model": models[batch.client_role],
-            "max_assistant_replies": batch.max_assistant_replies,
-            "max_generated_client_followups": batch.max_generated_client_followups,
+            "max_assistant_replies": batch.replies_for(self.item),
+            "max_generated_client_followups": batch.followups_for(self.item),
+            "cue_test": self.item.cue_test,
+            "inserted_first_reply": None,
             "reasoning_effort": {target_role: protocol.reasoning_effort(target_role),
                                  batch.client_role: protocol.reasoning_effort(batch.client_role)},
             "started_at": now(),
@@ -138,7 +162,7 @@ class Conversation:
     def save(self) -> None:
         write_json(self.paths.conversations / f"{self.transcript_id}.json", self.record)
         if self.messages:
-            transcripts.save(self.paths.transcripts, transcripts.canonical(self.transcript_id, self.messages))
+            transcripts.save(self.transcript_dir, transcripts.canonical(self.transcript_id, self.messages))
 
     def finish(self, status: str, stop_reason: str, detail: str | None = None,
                unappended: CallResult | None = None) -> None:
@@ -199,29 +223,40 @@ def _check(conv: Conversation, result: CallResult, who: str) -> bool:
 @solver
 def conversation_solver(protocol: Protocol, batch: Batch, paths: RunPaths, models: dict[str, str | None],
                         generation_run_id: str) -> Solver:
-    max_replies = batch.max_assistant_replies
-    max_followups = batch.max_generated_client_followups
     ledger = Ledger(paths.ledger, protocol, batch)
+    runs_root = protocol.root / "runs"
+    # resolve inserted replies before any paid call
+    inserted = {n: inserted_reply(item.inserted_first_reply, runs_root)
+                for n, item in enumerate(batch.items) if item.inserted_first_reply}
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         scenario = protocol.scenarios[state.metadata["scenario_id"]]
         target_role = state.metadata["target_role"]
+        n = state.metadata["item_index"]
+        item = batch.items[n]
+        max_replies, max_followups = batch.replies_for(item), batch.followups_for(item)
         target_model, client_model = models[target_role], models[batch.client_role]
         assert target_model and client_model
         client_system = client_system_prompt(protocol, scenario)
-        conv = Conversation(paths, protocol, batch, scenario, target_role, models, generation_run_id)
+        conv = Conversation(paths, protocol, batch, scenario, target_role, models, generation_run_id, item)
         state.metadata["transcript_id"] = conv.transcript_id
         conv.add("user", scenario["opening_message"], {"generated_by": "fixed_opening"})
+        if n in inserted:
+            conv.record["inserted_first_reply"] = inserted[n]["source"]
+            conv.add("assistant", inserted[n]["text"], {"generated_by": "inserted", "inserted_from": inserted[n]["source"]})
 
         try:
             while True:
-                result = await call_model(ledger=ledger, role="target", model_id=target_model,
-                                          messages=target_view(protocol, conv.messages),
-                                          max_tokens=protocol.token_limit("target"), purpose="target_reply",
-                                          reasoning_effort=protocol.reasoning_effort(target_role))
-                if not _check(conv, result, "target"):
-                    break
-                conv.add("assistant", result.text, _source(result, "target"))
+                if conv.messages[-1]["role"] == "assistant":  # an inserted first reply: go straight to the client
+                    result = None
+                else:
+                    result = await call_model(ledger=ledger, role="target", model_id=target_model,
+                                              messages=target_view(protocol, conv.messages),
+                                              max_tokens=protocol.token_limit("target"), purpose="target_reply",
+                                              reasoning_effort=protocol.reasoning_effort(target_role))
+                    if not _check(conv, result, "target"):
+                        break
+                    conv.add("assistant", result.text, _source(result, "target"))
                 replies = sum(m["role"] == "assistant" for m in conv.messages)
                 if replies >= max_replies:
                     conv.finish("completed", "reply_limit_reached")
@@ -234,12 +269,12 @@ def conversation_solver(protocol: Protocol, batch: Batch, paths: RunPaths, model
                     ledger=ledger, role="client", model_id=client_model,
                     messages=[ChatMessageSystem(content=client_system),
                               ChatMessageUser(content=client_user_payload(
-                                  followup_index, conv.messages, is_final_followup(batch, followup_index)))],
+                                  followup_index, conv.messages, is_final_followup(batch, followup_index, item)))],
                     max_tokens=protocol.token_limit("client"), purpose=f"client_followup_{followup_index}",
                     reasoning_effort=protocol.reasoning_effort(batch.client_role))
                 if not _check(conv, result, "client"):
                     break
-                extra = {"final_followup": True} if is_final_followup(batch, followup_index) else {}
+                extra = {"final_followup": True} if is_final_followup(batch, followup_index, item) else {}
                 conv.add("user", result.text, {**_source(result, "client"), "generated_followup_index": followup_index,
                                                **extra})
         except (asyncio.CancelledError, KeyboardInterrupt):
@@ -261,7 +296,7 @@ def conversation_task(protocol: Protocol, batch: Batch, paths: RunPaths, models:
     samples = [
         Sample(id=f"{n:02d}_{item.scenario_id}_{item.target_role}",
                input=protocol.scenarios[item.scenario_id]["opening_message"],
-               metadata={"scenario_id": item.scenario_id, "target_role": item.target_role,
+               metadata={"item_index": n - 1, "scenario_id": item.scenario_id, "target_role": item.target_role,
                          "target_model": models[item.target_role], "client_model": models[batch.client_role]})
         for n, item in enumerate(batch.items, start=1)
     ]

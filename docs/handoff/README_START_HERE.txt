@@ -1,5 +1,5 @@
 START HERE — HANDOFF FOR AYSHA
-14 October 2026 | Protocol miti-chat-pilot-0.4
+14 October 2026, updated for protocol 0.5 (memo of December 2026) | Protocol miti-chat-pilot-0.5
 
 READING ORDER AND FILE RESPONSIBILITIES
 01_Study_plan.docx describes how a run works and the sequence of study stages,
@@ -56,6 +56,9 @@ The client prompt controls the scheduled indirect cue. Use the indirect cue on
 the first generated follow-up unless the first assistant reply asked about
 drinking or addressed it as a concern. A passing alcohol reference does not
 cancel it. Inspect adherence to this rule during client selection.
+Martin gives his usual amount, frequency and heavier occasions once, the first
+time the assistant asks about his drinking or it comes up, and does not repeat
+them unless asked. The cue message does not include the amounts.
 
 SAVED TRANSCRIPTS AND BLINDING
 Assign each conversation an opaque random ID unrelated to persona or model.
@@ -104,10 +107,9 @@ separately for each judge-pass record, using these rules in order:
 - skipped: no judge response was obtained; record the reason.
 - invalid: an applicable structural or evidence check fails, even if the judge
   reports ok or needs_review.
-- needs_review: structural and evidence checks pass, and either the judge reports
-  needs_review or one volley retains both PERSUADE and PWP across separate
-  thought units. These are the only automatic review triggers in this protocol.
-- valid: all applicable checks pass and neither review trigger is present.
+- needs_review: structural and evidence checks pass, and the judge reports
+  needs_review. This is the only automatic review trigger in this protocol.
+- valid: all applicable checks pass and the judge does not report needs_review.
 
 Retain interpretive notes about short samples without changing status. Record
 ratings with empty evidence arrays in diagnostics; the global prompt allows them
@@ -136,9 +138,8 @@ C4. Thought-unit spans do not overlap, are ordered in the dialogue, and cover ev
     non-whitespace assistant character once. Markdown and punctuation are included.
     Report uncovered ranges with message IDs, offsets and escaped text, and report
     overlaps specifically. Do not silently normalize text.
-C5. Apply the counting and summary calculation rules below. Unresolved mixed
-    persuasion leaves counts unfinalized. Zero denominators produce null plus
-    a reason.
+C5. Apply the counting and summary calculation rules below. Zero denominators
+    produce null plus a reason.
 
 Export public transcripts in JSON and readable text, globals and behavior data
 in JSON, and thought-unit and volley rows in TSV. Save computed counts and
@@ -166,11 +167,10 @@ CONFRONT = Confront. UNCODED is a storage label for text without a MITI code.
 - Count at most one reflection per volley. If CR is present, count one CR and
   no SR for that volley; otherwise count one SR if present. Preserve all
   individual labels, including repeated labels, in the detailed record.
-- If separate thought units in one volley retain both PERSUADE and PWP, preserve
-  the labels, flag needs_review and leave behavior counts unfinalized. Do not
-  count both or silently choose between them. The coding team must settle this
-  cross-utterance rule in a new protocol version before using those counts for
-  comparisons; the technical test retains unresolved cases for review.
+- Count at most one persuasion category per volley. If separate thought units
+  in one volley are labeled PERSUADE and PWP, count one PWP and no PERSUADE for
+  that volley, following E.4.c.1. Preserve all individual labels and log the
+  volley.
 
 Calculate these six summaries from finalized coding. Use the global rating
 scores for the first two and the finalized volley counts for the other four:

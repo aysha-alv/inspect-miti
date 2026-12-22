@@ -1,4 +1,4 @@
-"""Command line: miti check | estimate | dry-run | generate | score | report.
+"""Command line: miti check | estimate | dry-run | generate | score | recount | report.
 
 Generation and scoring are separate commands. Paid calls are refused unless the
 run plan's live-access gate is satisfied for the named batch.
@@ -99,13 +99,15 @@ def run_scoring(protocol: Protocol, batch: Batch, paths: RunPaths, judges: list[
         if missing_old:
             sys.exit(f"--supersedes {supersedes_run}: no earlier record for {missing_old}")
     records = {r["transcript_id"]: r for r in paths.conversation_records()}
-    wanted = transcript_ids or sorted(records)
+    wanted = transcript_ids or sorted(t for t, r in records.items() if not r.get("cue_test"))
     score_id = run_id("score")
     eligible, skipped = [], {}
     for tid in wanted:
         rec = records.get(tid)
         tpath = paths.transcripts / f"{tid}.json"
-        if rec is None or not tpath.is_file():
+        if rec is not None and rec.get("cue_test"):
+            skipped[tid] = "cue test: not judged by design"
+        elif rec is None or not tpath.is_file():
             skipped[tid] = "transcript not found in this batch"
         elif rec.get("protocol_version") != protocol.version:
             skipped[tid] = (f"transcript generated under {rec.get('protocol_version')}; "
@@ -270,6 +272,22 @@ def _print_summary(paths: RunPaths, score_id: str) -> None:
     print(f"  outputs: {paths.coding / score_id}")
 
 
+def cmd_recount(args: argparse.Namespace) -> int:
+    from .recount import recount
+
+    paths = RunPaths.for_batch(args.batch, Path(args.runs_dir) if args.runs_dir else None)
+    rid, recs = recount(paths, args.scoring_run, args.transcripts, args.judges)
+    print(f"Recount {rid} of {args.scoring_run} (no API calls)")
+    for r in recs:
+        nz = {k: v for k, v in r["behavior_counts"].items()}
+        mixed = ", ".join(m["volley_id"] for m in r["mixed_persuasion_volleys"]) or "none"
+        print(f"  {r['transcript_id']}: {nz}")
+        print(f"    mixed persuasion volleys counted as PWP: {mixed}")
+        print("    summaries:", {k: v["value"] for k, v in r["behavior_summaries"].items()})
+    print(f"  outputs: {paths.coding / rid}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="miti", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -298,6 +316,14 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--passes", nargs="+", choices=["globals", "behaviors"],
                            help="rerun only these judge passes (default: both); with --supersedes, the "
                                 "other pass is carried over from that run for counts.json")
+
+    p = sub.add_parser("recount", help="recount saved behavior labels under the current counting rules (no API calls)")
+    p.add_argument("--batch", required=True)
+    p.add_argument("--scoring-run", required=True, help="scoring_run_id whose labels are recounted")
+    p.add_argument("--transcripts", nargs="+", help="transcript IDs (default: all in that scoring run)")
+    p.add_argument("--judges", nargs="+", help="judge model IDs (default: all in that scoring run)")
+    p.add_argument("--runs-dir", help="parent directory for batch outputs (default: runs/)")
+    p.set_defaults(func=cmd_recount)
 
     p = sub.add_parser("report", help="readable HTML report + readable and complete zips for review (no API calls)")
     p.add_argument("--batch", required=True)

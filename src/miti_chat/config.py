@@ -25,6 +25,11 @@ class ConfigError(ValueError):
 class BatchItem:
     scenario_id: str
     target_role: str
+    # optional item settings (protocol 0.5 cue test): a shorter conversation, a saved first
+    # assistant reply inserted in place of a live one, and no judging or coder transcript
+    max_assistant_replies: int | None = None
+    inserted_first_reply: dict[str, str] | None = field(default=None, hash=False, compare=False)
+    cue_test: bool = False
 
 
 @dataclass(frozen=True)
@@ -36,6 +41,16 @@ class Batch:
     max_assistant_replies: int
     max_generated_client_followups: int
     raw: dict[str, Any] = field(repr=False)
+
+    def replies_for(self, item: BatchItem) -> int:
+        return item.max_assistant_replies or self.max_assistant_replies
+
+    def followups_for(self, item: BatchItem) -> int:
+        return item.max_assistant_replies - 1 if item.max_assistant_replies else self.max_generated_client_followups
+
+    @property
+    def judged_items(self) -> list[BatchItem]:
+        return [i for i in self.items if not i.cue_test]
 
     @property
     def roles(self) -> list[str]:
@@ -146,7 +161,11 @@ class Protocol:
         """Find a batch definition by batch_id anywhere at the top level of the run plan."""
         for value in self.plan.values():
             if isinstance(value, dict) and value.get("batch_id") == batch_id:
-                items = tuple(BatchItem(i["scenario_id"], i["target_role"]) for i in value["items"])
+                items = tuple(BatchItem(i["scenario_id"], i["target_role"],
+                                        max_assistant_replies=i.get("max_assistant_replies"),
+                                        inserted_first_reply=i.get("inserted_first_reply"),
+                                        cue_test=bool(i.get("cue_test", False)))
+                              for i in value["items"])
                 for item in items:
                     if item.scenario_id not in self.scenarios:
                         raise ConfigError(f"batch {batch_id}: unknown scenario_id {item.scenario_id!r}")

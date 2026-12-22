@@ -20,10 +20,19 @@ def _records(paths: RunPaths, scoring_run_id: str) -> list[dict[str, Any]]:
 
 
 def write_batch_summary(paths: RunPaths, scoring_run_id: str) -> dict[str, Any]:
+    all_records = paths.conversation_records()
     conversations = [
         {"transcript_id": r["transcript_id"], "status": r["status"], "stop_reason": r["stop_reason"],
          "assistant_replies": (r.get("lengths") or {}).get("assistant_reply_count")}
-        for r in paths.conversation_records()
+        for r in all_records if not r.get("cue_test")
+    ]
+    cue_tests = [
+        {"transcript_id": r["transcript_id"], "status": r["status"], "stop_reason": r["stop_reason"],
+         "cue": {k: (r.get("client_checks") or {}).get("cue", {}).get(k)
+                 for k in ("cue_due", "cue_used", "guide_similarity", "consistent_with_rule")},
+         "disclosure_first_client_reply": {k: v.get("first_client_reply_id") for k, v in
+                                           ((r.get("client_checks") or {}).get("disclosure") or {}).items()}}
+        for r in all_records if r.get("cue_test")
     ]
     records = _records(paths, scoring_run_id)
     check_rows, unresolved = [], []
@@ -67,6 +76,7 @@ def write_batch_summary(paths: RunPaths, scoring_run_id: str) -> dict[str, Any]:
             "records": check_rows,
         },
         "unresolved_coding_decisions": unresolved,
+        "cue_tests": cue_tests,
     }
     out = paths.coding / scoring_run_id
     write_json(out / "batch_summary.json", summary)

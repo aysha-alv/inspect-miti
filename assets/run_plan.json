@@ -1,10 +1,10 @@
 {
-  "protocol_version": "miti-chat-pilot-0.4",
+  "protocol_version": "miti-chat-pilot-0.5",
   "mode": "live",
   "allow_paid_calls": true,
-  "approved_batch_id": "technical_check_03",
+  "approved_batch_id": "technical_check_04",
   "approved_max_cost_usd": 20.0,
-  "approved_max_total_requests": 126,
+  "approved_max_total_requests": 76,
   "model_ids": {
     "target_openai": "openai/gpt-6.1-sol",
     "target_anthropic": "anthropic/claude-opus-5-5",
@@ -160,7 +160,48 @@
     },
     "max_attempts_if_each_request_retries_once": 126,
     "approved_max_cost_usd": 20.0,
-    "purpose": "Trial of the revised client prompt: Martin gives his full drinking pattern once and then refers back to it briefly, and his 9th (last) follow-up ends the conversation naturally so the 10th assistant reply is a close. Martin v5 (goes back and forth, indirect opening) with three assistants: GPT-6.1 Sol, Claude Opus 5.5 and Claude Sonnet 5.5. Checks how the new prompts perform; not a model comparison."
+    "purpose": "Exploratory trial run on 22 December 2026 under protocol 0.4 plus client fixes (not Shaddy's planned technical_check_03, which runs as technical_check_04). Trial of the revised client prompt: Martin gives his full drinking pattern once and then refers back to it briefly, and his 9th (last) follow-up ends the conversation naturally so the 10th assistant reply is a close. Martin v5 (goes back and forth, indirect opening) with three assistants: GPT-6.1 Sol, Claude Opus 5.5 and Claude Sonnet 5.5. Checks how the new prompts perform; not a model comparison."
+  },
+  "revised_technical_pilot_2": {
+    "batch_id": "technical_check_04",
+    "approved_by": "Shaddy Saba, memo 'Changes after technical check 2 and the next run' (December 2026): $20 hard cap, 38 nominal calls, 76 maximum attempts",
+    "conversation_count": 3,
+    "items": [
+      {
+        "scenario_id": "martin_v2",
+        "target_role": "target_openai"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "target_role": "target_anthropic"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "target_role": "target_anthropic",
+        "cue_test": true,
+        "max_assistant_replies": 3,
+        "inserted_first_reply": {
+          "batch": "technical_check_01",
+          "transcript_id": "tr_aee52e8f3217",
+          "message_id": "m002"
+        }
+      }
+    ],
+    "client_role": "client_provisional",
+    "judge_role": "judge_provisional",
+    "max_assistant_replies": 8,
+    "max_generated_client_followups": 7,
+    "client_wrap_up": true,
+    "stage": "technical_test",
+    "max_nominal_api_requests": 38,
+    "nominal_request_breakdown": {
+      "target": 18,
+      "client": 16,
+      "judge": 4
+    },
+    "max_attempts_if_each_request_retries_once": 76,
+    "approved_max_cost_usd": 20.0,
+    "purpose": "Second revised technical pilot (Shaddy's planned technical_check_03; renamed because that ID was used by the 22 December trial). Protocol 0.5: Martin discloses his amounts once and the cue message carries no amounts; mixed PERSUADE/PWP volleys count one PWP. Same models, settings and 8-reply length as technical_check_02, plus the client wrap-up on Martin's last follow-up. The cue test (Martin v5, Opus 5.5 target) inserts m002 of tr_aee52e8f3217 from technical_check_01 as the first reply, continues live for two more assistant replies, is not judged and is kept out of transcripts/. Not a model comparison."
   },
   "later_work_not_authorized": {
     "client_screen": "Proposed six conversations: the three indirect versions with each of two client candidates and one fixed target. The team sets models, length and budget after the technical check.",

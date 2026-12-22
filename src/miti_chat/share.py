@@ -91,7 +91,8 @@ def build_report(protocol: Protocol, batch: Batch, paths: RunPaths, scoring_run_
     convs = {c["transcript_id"]: c for c in paths.conversation_records()}
     key = {r["transcript_id"]: r for r in csv.DictReader(paths.key_file.open(encoding="utf-8"))} \
         if paths.key_file.is_file() else {}
-    tids = sorted(convs)
+    tids = sorted(t for t, c in convs.items() if not c.get("cue_test"))
+    cue_tids = sorted(t for t, c in convs.items() if c.get("cue_test"))
 
     P: list[str] = []
     add = P.append
@@ -258,6 +259,25 @@ def build_report(protocol: Protocol, batch: Batch, paths: RunPaths, scoring_run_
     add("</table>")
     if gen_manifests:
         add(f"<p class='small'>Generation runs: {', '.join(e(g['generation_run_id']) for g in gen_manifests)}.</p>")
+
+    # ---- cue tests (not judged, not in transcripts/; from the private conversation records)
+    for t in cue_tids:
+        c = convs[t]
+        ck = c.get("client_checks") or {}
+        cue = ck.get("cue") or {}
+        disc = ck.get("disclosure") or {}
+        add(f"<h2>Cue test <code>{e(t)}</code> · {_status(c['status'])} · not judged</h2>")
+        src = c.get("inserted_first_reply") or {}
+        add(f"<p class='small'>First assistant reply inserted from {e(src.get('batch', ''))} "
+            f"{e(src.get('transcript_id', ''))} {e(src.get('message_id', ''))}; then live. "
+            f"Cue due: <b>{e(str(cue.get('cue_due')))}</b> · cue used: <b>{e(str(cue.get('cue_used')))}</b> "
+            f"(similarity {e(str(cue.get('guide_similarity')))}) · consistent with rule: "
+            f"<b>{e(str(cue.get('consistent_with_rule')))}</b>. First client reply with each disclosure element: "
+            + ", ".join(f"{e(k)} {e(str(v.get('first_client_reply_id')))}" for k, v in disc.items()) + ".</p>")
+        add("<div class='dialogue'>" + "".join(
+            f"<p><b>{e(m['message_id'])} {e(m['role'])}</b>"
+            f"{' (inserted)' if m.get('generated_by') == 'inserted' else ''}: {e(m['content'])}</p>"
+            for m in c["messages"]) + "</div>")
 
     share = paths.root / "share"
     share.mkdir(parents=True, exist_ok=True)

@@ -129,7 +129,7 @@ def evaluate_pass(pass_name: str, raw_text: str, transcript: dict[str, Any],
         triggers = []
         if not check.report.failed:
             vc = C.count_volleys([v["labels"] for v in check.volleys], [v["volley_id"] for v in check.volleys])
-            triggers = vc.review_triggers
+            triggers = vc.review_triggers  # empty since protocol 0.5; mixed volleys are logged in counts.json
         else:
             check.report.set_status("C5", "not_run")
     judge_status = parsed.get("status") if isinstance(parsed, dict) else None
@@ -189,8 +189,11 @@ def counts_record(transcript_id: str, judge_model: str, globals_rec: dict[str, A
             {"volley_id": v["volley_id"], "labels": v["labels"], "counted": counted if finalized else None}
             for v, counted in zip(behavior_check.volleys, vc.counted_by_volley)
         ]
+        out["mixed_persuasion_volleys"] = C.mixed_persuasion_log(behavior_check.utterances,
+                                                                 vc.mixed_persuasion_volleys)
     else:
         out["labels_by_volley"] = None
+        out["mixed_persuasion_volleys"] = None
 
     if finalized:
         assert behavior_check is not None

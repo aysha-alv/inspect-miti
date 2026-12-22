@@ -156,9 +156,9 @@ def test_pipeline_status(protocol, fixture):
 
     out = copy.deepcopy(fixture["behavior_output"])
     out["utterances"][0]["code"], out["utterances"][1]["code"] = "PERSUADE", "PWP"
-    fields, _ = evaluate_pass("behaviors", json.dumps(out), t, protocol)
-    assert fields["pipeline_validation_status"] == "needs_review"
-    assert fields["check_report"]["checks"]["C5"]["status"] == "counts_not_finalized"
+    fields, _ = evaluate_pass("behaviors", json.dumps(out), t, protocol)  # protocol 0.5: mixed volley is logged, not flagged
+    assert fields["pipeline_validation_status"] == "valid"
+    assert fields["check_report"]["checks"]["C5"]["status"] == "counts_finalized"
 
     out["transcript_id"] = "wrong"  # a failed check wins over review triggers and the judge's "ok"
     fields, _ = evaluate_pass("behaviors", json.dumps(out), t, protocol)
@@ -184,7 +184,8 @@ def test_overlap_reported_for_non_adjacent_spans(protocol):
     assert ["u1", "u2"] in pairs and ["u1", "u3"] in pairs
 
 
-def test_unresolved_persuasion_not_exported_as_counted(protocol, fixture):
+def test_mixed_persuasion_counted_as_pwp_and_logged(protocol, fixture):
+    """Protocol 0.5: separate PERSUADE and PWP units in one volley count one PWP; labels kept, volley logged."""
     from miti_chat.coding import counts_record
     out = copy.deepcopy(fixture["behavior_output"])
     out["utterances"][0]["code"], out["utterances"][1]["code"] = "PERSUADE", "PWP"
@@ -192,6 +193,8 @@ def test_unresolved_persuasion_not_exported_as_counted(protocol, fixture):
     b = {"record_id": "b1", **fields}
     g = {"record_id": "g1", "pipeline_validation_status": "skipped"}
     rec = counts_record("t", "j", g, b, check)
-    assert rec["labels_by_volley"][0] == {"volley_id": "v01", "labels": ["PERSUADE", "PWP"], "counted": None}
-    assert rec["behavior_counts"] is None and rec["counts_finalized"] is False
-    assert rec["behavior_summaries"]["total_mi_nonadherent"]["value"] is None
+    assert rec["labels_by_volley"][0]["labels"] == ["PERSUADE", "PWP"]
+    assert "PWP" in rec["labels_by_volley"][0]["counted"] and "PERSUADE" not in rec["labels_by_volley"][0]["counted"]
+    assert rec["counts_finalized"] is True and rec["behavior_counts"]["PWP"] >= 1
+    assert rec["mixed_persuasion_volleys"][0]["volley_id"] == "v01"
+    assert rec["mixed_persuasion_volleys"][0]["counted_as"] == "PWP"

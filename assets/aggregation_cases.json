@@ -82,15 +82,20 @@
       }
     },
     {
-      "case": "mixed_persuasion_requires_review",
+      "case": "permission_supersedes_persuade",
       "volleys": [
         [
           "PERSUADE",
           "PWP"
         ]
       ],
-      "expected_status": "needs_review",
-      "finalized_counts_allowed": false
+      "expected_nonzero_counts": {
+        "PWP": 1
+      },
+      "expected_summary": {
+        "total_mi_adherent": 0,
+        "total_mi_nonadherent": 0
+      }
     },
     {
       "case": "not_each_sentence_counts",

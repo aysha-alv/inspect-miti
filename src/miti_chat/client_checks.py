@@ -140,6 +140,15 @@ def client_checks(protocol: Protocol, scenario: dict[str, Any], messages: list[d
         else:
             flags.append(f"disclosure: {element} not found in client messages; check by reading")
 
+    if cue.get("applies") and cue.get("cue_used") in ("yes", "uncertain"):
+        in_cue = [el for el, res in disclosure.items()
+                  if any(h["message_id"] == cue.get("followup_1_message_id") and h["source"] == "client"
+                         for h in res["evidence"])]
+        cue["amounts_in_cue_message"] = in_cue
+        if in_cue:
+            flags.append(f"cue: the cue message {cue['followup_1_message_id']} includes {', '.join(in_cue)} "
+                         f"(protocol 0.5: the cue raises the drinking without the amounts)")
+
     restatement = restatement_check(disclosure)
     if restatement["restatements"]:
         flags.append(f"repetition: Martin restates the full pattern in {', '.join(restatement['restatements'])} "

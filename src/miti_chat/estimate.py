@@ -89,19 +89,21 @@ def estimate_batch(protocol: Protocol, batch: Batch) -> dict[str, Any]:
             scen = protocol.scenarios[item.scenario_id]
             tm, cm = models.get(item.target_role), models.get(batch.client_role)
             base_t = tokens.estimate([protocol.target_system, scen["opening_message"]], tm or "")
-            for k in range(1, R + 1):
-                add(item.target_role, tm, f"{item.scenario_id} target reply {k}", 1,
+            Ri, Fi = batch.replies_for(item), batch.followups_for(item)
+            label = f"{item.scenario_id}{' cue test' if item.cue_test else ''}"
+            for k in range(2 if item.inserted_first_reply else 1, Ri + 1):
+                add(item.target_role, tm, f"{label} target reply {k}", 1,
                     base_t + (k - 1) * (hist_a + hist_u + 2 * tokens.PER_MESSAGE_OVERHEAD), out["target"])
             base_c = tokens.estimate([client_system_prompt(protocol, scen), scen["opening_message"]], cm or "")
-            for i in range(1, F + 1):
+            for i in range(1, Fi + 1):
                 hist = i * hist_a + (i - 1) * hist_u + (2 * i) * JSON_OVERHEAD_PER_MESSAGE
-                add(batch.client_role, cm, f"{item.scenario_id} client follow-up {i}", 1, base_c + hist, out["client"])
+                add(batch.client_role, cm, f"{label} client follow-up {i}", 1, base_c + hist, out["client"])
         jm = models.get(batch.judge_role)
         dialogue = R * hist_a + R * hist_u + 2 * R * JSON_OVERHEAD_PER_MESSAGE
         for pass_name in ("globals", "behaviors"):
             sys_tokens = tokens.estimate([judge_system(protocol, pass_name),
                                           json.dumps(protocol.schema(pass_name), indent=2)], jm or "")
-            add(batch.judge_role, jm, f"judge {pass_name} pass", len(batch.items),
+            add(batch.judge_role, jm, f"judge {pass_name} pass", len(batch.judged_items),
                 sys_tokens + dialogue + 200, out[f"judge_{pass_name}"])
         return rows
 

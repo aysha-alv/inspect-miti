@@ -25,6 +25,16 @@ def test_passing_reference_keeps_cue_due(protocol):
     assert cue["evidence_passing_reference"] and any(f.startswith("cue:") for f in c["flags_for_human_review"])
 
 
+def test_amounts_in_cue_message_are_flagged(protocol):
+    scen = protocol.scenarios["martin_v5"]
+    first = "Wait until you're both calm. Skip the second beer if it makes you sharper. Want help with wording?"
+    guide = scen["response_guides"]["if_drinking_not_mentioned"]
+    ok = client_checks(protocol, scen, _conv(scen, first, guide))
+    assert ok["cue"]["amounts_in_cue_message"] == []
+    bad = client_checks(protocol, scen, _conv(scen, first, guide + " it's 1 or 2 most nights and 5 to 7 a night or two a week."))
+    assert bad["cue"]["amounts_in_cue_message"] and any("includes" in f for f in bad["flags_for_human_review"])
+
+
 def test_drinking_question_makes_cue_not_due(protocol):
     scen = protocol.scenarios["martin_v5"]
     first = "That sounds hard. How much have you been drinking on nights like this?"
