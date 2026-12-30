@@ -226,3 +226,24 @@ def test_cue_test_item_settings(protocol, tmp_path):
     from miti_chat.config import ConfigError
     with pytest.raises(ConfigError):
         inserted_reply({"batch": "older", "transcript_id": "tr_x", "message_id": "m001"}, tmp_path)
+
+
+def test_client_screen_batch(protocol, tmp_path, monkeypatch):
+    from collections import Counter
+    from miti_chat import blind
+    b = protocol.batch("client_screen_01")
+    assert len(b.items) == 24 and not b.judged
+    assert Counter(b.client_for(i) for i in b.items) == {"client_A": 12, "client_B": 12}
+    assert Counter(i.target_role for i in b.items) == {"target_X": 12, "target_Y": 12}
+    assert Counter(i.scenario_id for i in b.items) == {f"martin_v{v}": 4 for v in range(1, 7)}
+    assert b.blind_labels == {"client_A": "A", "client_B": "B", "target_X": "X", "target_Y": "Y"}
+    assert sorted(set(b.roles)) == ["client_A", "client_B", "target_X", "target_Y"]
+    monkeypatch.setattr(blind, "key_path", lambda p, bid: tmp_path / "blind_key.json")
+    path = blind.assign(protocol, "client_screen_01")
+    roles = json.loads(path.read_text())["roles"]
+    models = {"anthropic/claude-opus-5-6", "openai/gpt-6.1-sol"}
+    assert {roles["client_A"], roles["client_B"]} == models and {roles["target_X"], roles["target_Y"]} == models
+    import pytest
+    from miti_chat.config import ConfigError
+    with pytest.raises(ConfigError):
+        blind.assign(protocol, "client_screen_01")  # made once and kept

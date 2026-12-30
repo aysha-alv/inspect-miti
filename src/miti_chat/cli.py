@@ -1,4 +1,4 @@
-"""Command line: miti check | estimate | dry-run | generate | score | recount | report.
+"""Command line: miti check | estimate | dry-run | blind | generate | score | recount | report.
 
 Generation and scoring are separate commands. Paid calls are refused unless the
 run plan's live-access gate is satisfied for the named batch.
@@ -213,6 +213,8 @@ def cmd_score(args: argparse.Namespace) -> int:
     protocol = Protocol()
     batch = protocol.batch(args.batch)
     paths = RunPaths.for_batch(batch.batch_id, Path(args.runs_dir) if args.runs_dir else None)
+    if not batch.judged:
+        sys.exit(f"Batch {batch.batch_id} is generated without judge passes (judging: false)")
     judges = args.judges or [protocol.model_ids.get(batch.judge_role)]
     if not all(judges):
         sys.exit(f"No judge model: pass --judges or set model_ids.{batch.judge_role}")
@@ -233,8 +235,9 @@ def cmd_dry_run(args: argparse.Namespace) -> int:
     overrides = {role: OFFLINE_MODEL for role in batch.roles}
     gen_id = run_generation(protocol, batch, paths, overrides, display=args.display)
     _print_conversations(paths, gen_id)
-    score_id = run_scoring(protocol, batch, paths, [OFFLINE_MODEL], display=args.display)
-    _print_summary(paths, score_id)
+    if batch.judged:
+        score_id = run_scoring(protocol, batch, paths, [OFFLINE_MODEL], display=args.display)
+        _print_summary(paths, score_id)
     print(f"\nDry-run outputs: {paths.root}")
     return 0
 
@@ -270,6 +273,17 @@ def _print_summary(paths: RunPaths, score_id: str) -> None:
         print(f"    {row['transcript_id']} {row['pass']:<9} {row['pipeline_validation_status']:<12} {extra}")
     print("  unresolved coding decisions:", len(s["unresolved_coding_decisions"]))
     print(f"  outputs: {paths.coding / score_id}")
+
+
+def cmd_blind(args: argparse.Namespace) -> int:
+    from .blind import assign
+
+    protocol = Protocol()
+    path = assign(protocol, args.batch)
+    labels = sorted(protocol.batch(args.batch).blind_labels.values())
+    print(f"Labels {', '.join(labels)} assigned at random. The key is private: {path}")
+    print("Do not open or share it until the client is chosen.")
+    return 0
 
 
 def cmd_recount(args: argparse.Namespace) -> int:
@@ -316,6 +330,10 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--passes", nargs="+", choices=["globals", "behaviors"],
                            help="rerun only these judge passes (default: both); with --supersedes, the "
                                 "other pass is carried over from that run for counts.json")
+
+    p = sub.add_parser("blind", help="assign blinded labels (A/B, X/Y) to the batch's models at random, once")
+    p.add_argument("--batch", required=True)
+    p.set_defaults(func=cmd_blind)
 
     p = sub.add_parser("recount", help="recount saved behavior labels under the current counting rules (no API calls)")
     p.add_argument("--batch", required=True)

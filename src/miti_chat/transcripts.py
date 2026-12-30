@@ -58,14 +58,14 @@ def validate(transcript: Any) -> list[str]:
     return problems
 
 
-def readable(transcript: dict[str, Any]) -> str:
-    lines = [f"Transcript {transcript['transcript_id']}", ""]
+def readable(transcript: dict[str, Any], header: str | None = None) -> str:
+    lines = [f"Transcript {transcript['transcript_id']}"] + ([header] if header else []) + [""]
     for m in transcript["messages"]:
         lines += [f"[{m['message_id']}] {m['role'].upper()}", m["content"], ""]
     return "\n".join(lines)
 
 
-def save(directory: Path, transcript: dict[str, Any]) -> Path:
+def save(directory: Path, transcript: dict[str, Any], header: str | None = None) -> Path:
     """Write <id>.json (canonical) and <id>.txt (readable); check the JSON decodes exactly."""
     directory.mkdir(parents=True, exist_ok=True)
     tid = transcript["transcript_id"]
@@ -74,7 +74,7 @@ def save(directory: Path, transcript: dict[str, Any]) -> Path:
         raise RuntimeError(f"{tid}: JSON round trip changed the transcript")
     path = directory / f"{tid}.json"
     path.write_text(blob + "\n", encoding="utf-8")
-    (directory / f"{tid}.txt").write_text(readable(transcript), encoding="utf-8")
+    (directory / f"{tid}.txt").write_text(readable(transcript, header), encoding="utf-8")
     return path
 
 
@@ -106,3 +106,19 @@ def length_record(messages: list[dict[str, str]]) -> dict[str, Any]:
         "word_count_each_message": per_message,
         "assistant_reply_count": by_role["assistant"]["messages"],
     }
+
+
+INDEX_FIELDS = ["transcript_id", "persona_version", "version_label", "client", "assistant", "status"]
+
+
+def append_index(directory: Path, row: dict[str, Any]) -> None:
+    """Blinded index of a batch's transcripts (persona version and A/B, X/Y labels; no model names)."""
+    import csv
+    directory.mkdir(parents=True, exist_ok=True)
+    p = directory / "index.csv"
+    new = not p.exists()
+    with p.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=INDEX_FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow({k: row.get(k) for k in INDEX_FIELDS})

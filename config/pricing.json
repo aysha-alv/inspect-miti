@@ -18,6 +18,12 @@
       "output_usd_per_mtok": 20.0,
       "source": "platform.claude.com/docs/en/about-claude/pricing",
       "checked": "2026-10-21"
+    },
+    "anthropic/claude-opus-5-6": {
+      "input_usd_per_mtok": 4.0,
+      "output_usd_per_mtok": 20.0,
+      "source": "platform.claude.com/docs/en/models/opus-5-6/migration-guide (same per-token prices as Opus 5.5)",
+      "checked": "2026-12-30"
     }
   }
 }

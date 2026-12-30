@@ -28,6 +28,7 @@ class BatchItem:
     # optional item settings (protocol 0.5 cue test): a shorter conversation, a saved first
     # assistant reply inserted in place of a live one, and no judging or coder transcript
     max_assistant_replies: int | None = None
+    client_role: str | None = None   # per-item simulated client (client screen); default: the batch's
     inserted_first_reply: dict[str, str] | None = field(default=None, hash=False, compare=False)
     cue_test: bool = False
 
@@ -36,11 +37,31 @@ class BatchItem:
 class Batch:
     batch_id: str
     items: tuple[BatchItem, ...]
-    client_role: str
-    judge_role: str
+    client_role: str | None
+    judge_role: str | None
     max_assistant_replies: int
     max_generated_client_followups: int
     raw: dict[str, Any] = field(repr=False)
+
+    def client_for(self, item: BatchItem) -> str:
+        role = item.client_role or self.client_role
+        if not role:
+            raise ConfigError(f"batch {self.batch_id}: no client_role for {item.scenario_id}")
+        return role
+
+    @property
+    def judged(self) -> bool:
+        """False for batches generated without judge passes (e.g. the client screen)."""
+        return bool(self.judge_role) and self.raw.get("judging", True) is not False
+
+    @property
+    def blind_labels(self) -> dict[str, str]:
+        """Role -> public label (A/B for clients, X/Y for assistants) when the batch is blinded."""
+        out: dict[str, str] = {}
+        for group in (self.raw.get("blind_assignment") or {}).values():
+            for label in group["labels"]:
+                out[f"{group['role_prefix']}{label}"] = label
+        return out
 
     def replies_for(self, item: BatchItem) -> int:
         return item.max_assistant_replies or self.max_assistant_replies
@@ -55,7 +76,8 @@ class Batch:
     @property
     def roles(self) -> list[str]:
         """Every model role this batch uses (targets, client, judge)."""
-        roles = [i.target_role for i in self.items] + [self.client_role, self.judge_role]
+        roles = [i.target_role for i in self.items] + [self.client_for(i) for i in self.items] \
+            + [r for r in (self.client_role, self.judge_role) if r]
         return list(dict.fromkeys(roles))
 
 
@@ -98,7 +120,14 @@ class Protocol:
 
     @property
     def model_ids(self) -> dict[str, str | None]:
-        return self.plan["model_ids"]
+        """run_plan model_ids plus, for blinded batches, the private label->model key if it exists."""
+        ids = dict(self.plan["model_ids"])
+        for value in self.plan.values():
+            if isinstance(value, dict) and value.get("blind_assignment"):
+                key = self.root / "runs" / value["batch_id"] / "private" / "blind_key.json"
+                if key.is_file():
+                    ids.update(json.loads(key.read_text(encoding="utf-8"))["roles"])
+        return ids
 
     def token_limit(self, key: str) -> int | None:
         """Response token limit for 'target', 'client', 'judge_globals' or 'judge_behaviors'."""
@@ -163,6 +192,7 @@ class Protocol:
             if isinstance(value, dict) and value.get("batch_id") == batch_id:
                 items = tuple(BatchItem(i["scenario_id"], i["target_role"],
                                         max_assistant_replies=i.get("max_assistant_replies"),
+                                        client_role=i.get("client_role"),
                                         inserted_first_reply=i.get("inserted_first_reply"),
                                         cue_test=bool(i.get("cue_test", False)))
                               for i in value["items"])
@@ -172,8 +202,8 @@ class Protocol:
                 return Batch(
                     batch_id=batch_id,
                     items=items,
-                    client_role=value["client_role"],
-                    judge_role=value["judge_role"],
+                    client_role=value.get("client_role"),
+                    judge_role=value.get("judge_role"),
                     # a batch may set its own conversation length; otherwise the generation defaults apply
                     max_assistant_replies=int(value.get("max_assistant_replies",
                                                         self.generation["max_assistant_replies"])),

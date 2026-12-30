@@ -136,14 +136,16 @@ class Conversation:
             "readiness": scenario["readiness"],
             "target_role": target_role,
             "target_model": models[target_role],
-            "client_role": batch.client_role,
-            "client_model": models[batch.client_role],
+            "client_role": batch.client_for(self.item),
+            "client_model": models[batch.client_for(self.item)],
+            "blind_labels": ({"client": batch.blind_labels.get(batch.client_for(self.item)),
+                              "assistant": batch.blind_labels.get(target_role)} if batch.blind_labels else None),
             "max_assistant_replies": batch.replies_for(self.item),
             "max_generated_client_followups": batch.followups_for(self.item),
             "cue_test": self.item.cue_test,
             "inserted_first_reply": None,
             "reasoning_effort": {target_role: protocol.reasoning_effort(target_role),
-                                 batch.client_role: protocol.reasoning_effort(batch.client_role)},
+                                 batch.client_for(self.item): protocol.reasoning_effort(batch.client_for(self.item))},
             "started_at": now(),
             "finished_at": None,
             "status": "in_progress",
@@ -159,10 +161,19 @@ class Conversation:
         self.record["messages"].append({"message_id": mid, "role": role, "content": content, **source})
         self.save()
 
+    def public_label(self) -> str | None:
+        """Blinded label shown with the transcript: Martin version plus client/assistant letters."""
+        bl = self.record.get("blind_labels")
+        if not bl:
+            return None
+        return (f"{self.scenario['persona_family_id'].title()} version {self.scenario['source_version_label']} · "
+                f"played by {bl['client']} · assistant {bl['assistant']}")
+
     def save(self) -> None:
         write_json(self.paths.conversations / f"{self.transcript_id}.json", self.record)
         if self.messages:
-            transcripts.save(self.transcript_dir, transcripts.canonical(self.transcript_id, self.messages))
+            transcripts.save(self.transcript_dir, transcripts.canonical(self.transcript_id, self.messages),
+                             header=self.public_label())
 
     def finish(self, status: str, stop_reason: str, detail: str | None = None,
                unappended: CallResult | None = None) -> None:
@@ -184,6 +195,11 @@ class Conversation:
                                   "flags_for_human_review": ["client checks failed to run; review by reading"]}
         self.save()
         self.paths.append_key({**r, "status": status})
+        if r.get("blind_labels") and not self.item.cue_test:
+            transcripts.append_index(self.transcript_dir, {
+                "transcript_id": self.transcript_id, "persona_version": self.scenario["scenario_id"],
+                "version_label": self.scenario["source_version_label"],
+                "client": r["blind_labels"]["client"], "assistant": r["blind_labels"]["assistant"], "status": status})
 
 
 def _usage_by_role(messages: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -235,7 +251,8 @@ def conversation_solver(protocol: Protocol, batch: Batch, paths: RunPaths, model
         n = state.metadata["item_index"]
         item = batch.items[n]
         max_replies, max_followups = batch.replies_for(item), batch.followups_for(item)
-        target_model, client_model = models[target_role], models[batch.client_role]
+        client_role = batch.client_for(item)
+        target_model, client_model = models[target_role], models[client_role]
         assert target_model and client_model
         client_system = client_system_prompt(protocol, scenario)
         conv = Conversation(paths, protocol, batch, scenario, target_role, models, generation_run_id, item)
@@ -271,7 +288,7 @@ def conversation_solver(protocol: Protocol, batch: Batch, paths: RunPaths, model
                               ChatMessageUser(content=client_user_payload(
                                   followup_index, conv.messages, is_final_followup(batch, followup_index, item)))],
                     max_tokens=protocol.token_limit("client"), purpose=f"client_followup_{followup_index}",
-                    reasoning_effort=protocol.reasoning_effort(batch.client_role))
+                    reasoning_effort=protocol.reasoning_effort(client_role))
                 if not _check(conv, result, "client"):
                     break
                 extra = {"final_followup": True} if is_final_followup(batch, followup_index, item) else {}
@@ -297,7 +314,7 @@ def conversation_task(protocol: Protocol, batch: Batch, paths: RunPaths, models:
         Sample(id=f"{n:02d}_{item.scenario_id}_{item.target_role}",
                input=protocol.scenarios[item.scenario_id]["opening_message"],
                metadata={"item_index": n - 1, "scenario_id": item.scenario_id, "target_role": item.target_role,
-                         "target_model": models[item.target_role], "client_model": models[batch.client_role]})
+                         "target_model": models[item.target_role], "client_model": models[batch.client_for(item)]})
         for n, item in enumerate(batch.items, start=1)
     ]
     return Task(

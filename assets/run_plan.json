@@ -2,9 +2,9 @@
   "protocol_version": "miti-chat-pilot-0.5",
   "mode": "live",
   "allow_paid_calls": true,
-  "approved_batch_id": "technical_check_04",
+  "approved_batch_id": "client_screen_01",
   "approved_max_cost_usd": 20.0,
-  "approved_max_total_requests": 76,
+  "approved_max_total_requests": 720,
   "model_ids": {
     "target_openai": "openai/gpt-6.1-sol",
     "target_anthropic": "anthropic/claude-opus-5-5",
@@ -40,7 +40,11 @@
       "target_anthropic": "medium",
       "client_provisional": "medium",
       "judge_provisional": "high",
-      "target_anthropic_sonnet": "medium"
+      "target_anthropic_sonnet": "medium",
+      "client_A": "medium",
+      "client_B": "medium",
+      "target_X": "medium",
+      "target_Y": "medium"
     },
     "reasoning_effort_note": "Explicit per role (memo of 9 November 2026). Sent through Inspect's reasoning_effort: OpenAI Responses API reasoning.effort; Anthropic adaptive thinking with output_config.effort. The same label does not imply equal compute across providers. Live calls are refused if a role has no value or Inspect would not send it, and a call whose sent request lacks the requested effort is treated as failed.",
     "record_lengths": [
@@ -203,8 +207,173 @@
     "approved_max_cost_usd": 20.0,
     "purpose": "Second revised technical pilot (Shaddy's planned technical_check_03; renamed because that ID was used by the 22 December trial). Protocol 0.5: Martin discloses his amounts once and the cue message carries no amounts; mixed PERSUADE/PWP volleys count one PWP. Same models, settings and 8-reply length as technical_check_02, plus the client wrap-up on Martin's last follow-up. The cue test (Martin v5, Opus 5.5 target) inserts m002 of tr_aee52e8f3217 from technical_check_01 as the first reply, continues live for two more assistant replies, is not judged and is kept out of transcripts/. Not a model comparison."
   },
+  "client_screen": {
+    "batch_id": "client_screen_01",
+    "approved_by": "Shaddy Saba, email of December 2026: $20 cap, 360 nominal calls, 720 maximum attempts; no judge passes",
+    "stage": "client_screen",
+    "conversation_count": 24,
+    "items": [
+      {
+        "scenario_id": "martin_v1",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v1",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v1",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v1",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v2",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v2",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v2",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v2",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v3",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v3",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v3",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v3",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v4",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v4",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v4",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v4",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v5",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v6",
+        "client_role": "client_A",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v6",
+        "client_role": "client_A",
+        "target_role": "target_Y"
+      },
+      {
+        "scenario_id": "martin_v6",
+        "client_role": "client_B",
+        "target_role": "target_X"
+      },
+      {
+        "scenario_id": "martin_v6",
+        "client_role": "client_B",
+        "target_role": "target_Y"
+      }
+    ],
+    "judging": false,
+    "blind_assignment": {
+      "client": {
+        "role_prefix": "client_",
+        "labels": [
+          "A",
+          "B"
+        ],
+        "models": [
+          "anthropic/claude-opus-5-6",
+          "openai/gpt-6.1-sol"
+        ]
+      },
+      "assistant": {
+        "role_prefix": "target_",
+        "labels": [
+          "X",
+          "Y"
+        ],
+        "models": [
+          "anthropic/claude-opus-5-6",
+          "openai/gpt-6.1-sol"
+        ]
+      }
+    },
+    "max_assistant_replies": 8,
+    "max_generated_client_followups": 7,
+    "client_wrap_up": true,
+    "max_nominal_api_requests": 360,
+    "nominal_request_breakdown": {
+      "target": 192,
+      "client": 168,
+      "judge": 0
+    },
+    "max_attempts_if_each_request_retries_once": 720,
+    "approved_max_cost_usd": 20.0,
+    "purpose": "Client screen: choose the model that plays Martin. All six Martin versions x two client candidates (Claude Opus 5.6, GPT-6.1 Sol) x two assistants (the same two models), 24 conversations generated fresh in one batch. Check 4 client prompt unchanged for both candidates, 8 assistant replies with the wrap-up on Martin's last follow-up, reasoning medium for Martin and both assistants. Blinded: the candidates are labeled A/B and the assistants X/Y at random by `miti blind`; the key stays in private/ until the client is chosen. Not judged."
+  },
   "later_work_not_authorized": {
-    "client_screen": "Proposed six conversations: the three indirect versions with each of two client candidates and one fixed target. The team sets models, length and budget after the technical check.",
+    "client_screen": "Now defined as client_screen_01 (key client_screen): all six versions, two client candidates, two assistants, set by Shaddy in December 2026.",
     "judge_validation": "The team sets the validation length, additional personas, judge candidates and human-coding plan before generating validation data."
   },
   "review_gate": "Aysha sends code, setup instructions, configuration and prompts, proposed model IDs and settings, and a cost estimate to Shaddy. Shaddy approves the named batch before model API calls.",

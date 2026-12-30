@@ -21,7 +21,7 @@ and [`docs/changes_0.5.md`](docs/changes_0.5.md).
 **Live access.** Every paid request is refused unless `assets/run_plan.json` is in live
 mode for the named, approved batch with model IDs, token limits, reasoning efforts and
 request/dollar limits (see [Going live](#going-live)). The plan is currently approved for
-`technical_check_04` only.
+`client_screen_01` only.
 
 ## Setup
 
@@ -46,6 +46,7 @@ API keys are only needed for live runs. Copy `.env.example` to `.env` and fill i
 | `miti estimate --batch technical_check_02` | Typical and worst-case token and cost estimate | none |
 | `miti generate --batch technical_check_02` | Generates the batch's conversations | client, target |
 | `miti score --batch technical_check_02` | Codes saved, completed transcripts (two judge calls each) | judge |
+| `miti blind --batch client_screen_01` | Assigns the blinded labels (Martin played by A/B, assistants X/Y) to the two models at random, once; the key stays in `runs/<batch>/private/blind_key.json` | none |
 | `miti recount --batch <batch> --scoring-run <id>` | Recounts saved behavior labels under the current counting rules and writes a new linked counts record (the original is untouched) | none |
 | `miti report --batch technical_check_02` | Readable HTML report (settings, cost, client checks, dialogues, coding) plus a readable zip and a complete zip of the batch folder | none |
 | `inspect view --log-dir runs/<batch>/private/inspect_logs` | Browse the Inspect logs (private: they contain persona prompts) | none |
@@ -137,14 +138,18 @@ Only after Shaddy approves the named batch:
 3. Set `mode: "live"`, `allow_paid_calls: true`, `approved_batch_id`,
    `approved_max_cost_usd` and `approved_max_total_requests`.
 4. Put the API keys in `.env`. `miti check` should report `live access for batch <id>: ALLOWED`.
-5. Commit, then run (currently approved: `technical_check_04`, $20 and 76 attempts):
+5. Commit, then run (currently approved: `client_screen_01`, $20 and 720 attempts; not judged):
 
    ```bash
-   uv run miti estimate --batch technical_check_04
-   uv run miti generate --batch technical_check_04
-   uv run miti score --batch technical_check_04
-   uv run miti report --batch technical_check_04
+   uv run miti blind --batch client_screen_01
+   uv run miti check
+   uv run miti generate --batch client_screen_01
    ```
+
+   The client screen is blinded: transcripts and `transcripts/index.csv` show only the Martin
+   version and the letters (A/B for the model playing Martin, X/Y for the assistant). The key,
+   the conversation records, the ledger and the Inspect logs under `private/` name the models;
+   keep them private until the client is chosen.
 
 Before every paid attempt (including retries) the code re-checks the gate and refuses
 if the request count or a conservative cost bound would exceed the approved limits.

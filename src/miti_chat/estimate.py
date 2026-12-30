@@ -87,7 +87,7 @@ def estimate_batch(protocol: Protocol, batch: Batch) -> dict[str, Any]:
 
         for item in batch.items:
             scen = protocol.scenarios[item.scenario_id]
-            tm, cm = models.get(item.target_role), models.get(batch.client_role)
+            tm, cm = models.get(item.target_role), models.get(batch.client_for(item))
             base_t = tokens.estimate([protocol.target_system, scen["opening_message"]], tm or "")
             Ri, Fi = batch.replies_for(item), batch.followups_for(item)
             label = f"{item.scenario_id}{' cue test' if item.cue_test else ''}"
@@ -97,10 +97,10 @@ def estimate_batch(protocol: Protocol, batch: Batch) -> dict[str, Any]:
             base_c = tokens.estimate([client_system_prompt(protocol, scen), scen["opening_message"]], cm or "")
             for i in range(1, Fi + 1):
                 hist = i * hist_a + (i - 1) * hist_u + (2 * i) * JSON_OVERHEAD_PER_MESSAGE
-                add(batch.client_role, cm, f"{label} client follow-up {i}", 1, base_c + hist, out["client"])
+                add(batch.client_for(item), cm, f"{label} client follow-up {i}", 1, base_c + hist, out["client"])
         jm = models.get(batch.judge_role)
         dialogue = R * hist_a + R * hist_u + 2 * R * JSON_OVERHEAD_PER_MESSAGE
-        for pass_name in ("globals", "behaviors"):
+        for pass_name in (("globals", "behaviors") if batch.judged else ()):
             sys_tokens = tokens.estimate([judge_system(protocol, pass_name),
                                           json.dumps(protocol.schema(pass_name), indent=2)], jm or "")
             add(batch.judge_role, jm, f"judge {pass_name} pass", len(batch.judged_items),
